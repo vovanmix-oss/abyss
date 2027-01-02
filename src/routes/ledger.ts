@@ -29,7 +29,7 @@ router.post("/:ledger_id", async (req: Request<{ ledger_id: string }>, res: Resp
     return;
   }
   const ledgerId = Number.parseInt(req.params.ledger_id, 10);
-  if (!Number.isSafeInteger(ledgerId)) {
+  if (!Number.isSafeInteger(ledgerId) || ledgerId < 1 || ledgerId > 2_147_483_647) {
     res.status(400).json({ error: "Invalid ledger ID." });
     return;
   }
@@ -59,9 +59,14 @@ router.post("/:ledger_id", async (req: Request<{ ledger_id: string }>, res: Resp
       }
 
       const currentResult = await client.query<{ payload: Record<string, unknown> }>(
-        `SELECT payload FROM entities WHERE id = $1`,
+        `SELECT payload FROM entities WHERE id = $1 FOR UPDATE`,
         [entity_id]
       );
+      if (currentResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        res.status(404).json({ error: "Entity not found." });
+        return;
+      }
       const currentPayload = currentResult.rows[0]?.payload ?? null;
 
       const embedding = await generateEmbeddingCached(previous_payload);
@@ -77,6 +82,15 @@ router.post("/:ledger_id", async (req: Request<{ ledger_id: string }>, res: Resp
         [entity_id, currentPayload ? JSON.stringify(currentPayload) : null]
       );
     } else if (action === "DELETE") {
+      const existing = await client.query(
+        `SELECT id FROM entities WHERE id = $1 FOR UPDATE`,
+        [entity_id]
+      );
+      if (existing.rows.length === 0) {
+        await client.query("ROLLBACK");
+        res.status(404).json({ error: "Entity not found." });
+        return;
+      }
       await client.query(
         `UPDATE entities SET is_deleted = false WHERE id = $1`,
         [entity_id]
@@ -88,9 +102,14 @@ router.post("/:ledger_id", async (req: Request<{ ledger_id: string }>, res: Resp
       );
     } else if (action === "CREATE") {
       const currentResult = await client.query<{ payload: Record<string, unknown> }>(
-        `SELECT payload FROM entities WHERE id = $1`,
+        `SELECT payload FROM entities WHERE id = $1 FOR UPDATE`,
         [entity_id]
       );
+      if (currentResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        res.status(404).json({ error: "Entity not found." });
+        return;
+      }
       const currentPayload = currentResult.rows[0]?.payload ?? null;
 
       await client.query(
@@ -109,6 +128,11 @@ router.post("/:ledger_id", async (req: Request<{ ledger_id: string }>, res: Resp
     res.json({ message: `Reverted ${action} action on entity ${entity_id}.`, entity_id });
   } catch (err) {
     await client.query("ROLLBACK");
+    const code = (err as { code?: string })?.code;
+    if (code === "22P02" || code === "22003") {
+      res.status(400).json({ error: "Invalid ledger ID." });
+      return;
+    }
     console.error("POST /revert/:ledger_id error:", err);
     res.status(500).json({ error: "Internal server error." });
   } finally {

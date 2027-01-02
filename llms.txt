@@ -1,0 +1,25 @@
+# Abyss
+
+> Headless, schema-less Data Engine REST API built with Node.js, TypeScript, Express 5, and PostgreSQL (`pgvector`).
+
+## Core Endpoints
+- `POST /entities` — create entity (`{ "payload": { ... } }`), computes 768-dim embedding, writes `CREATE` ledger entry
+- `GET /entities/:id` — fetch non-deleted entity by UUID (cached)
+- `PUT /entities/:id` — update entity payload with `FOR UPDATE` row lock, writes `UPDATE` ledger entry
+- `DELETE /entities/:id` — soft-delete entity, writes `DELETE` ledger entry
+- `POST /search/exact` — JSONB containment (`criteria`) and/or escaped `ILIKE` (`text`), optional `limit` (max 100)
+- `POST /search/semantic` — cosine distance (`<=>`) vector search backed by HNSW `vector_cosine_ops` index
+- `GET /ledger` — chronological event ledger (`?limit=200`, max 1000)
+- `POST /revert/:ledger_id` — transactional undo (`1 <= ledger_id <= 2147483647`) with `FOR UPDATE` row lock
+- `GET /cache/stats`, `DELETE /cache/embeddings`, `DELETE /cache/responses` — cache inspection and invalidation
+- `GET /health` — unauthenticated health probe returning `{ "status": "ok" }`
+
+## Security & Configuration
+- Required env: `ABYSS_API_KEY` (Bearer or `X-API-Key`; fails closed unless `ABYSS_ALLOW_UNAUTHENTICATED_LOCAL=1` on loopback without proxy headers)
+- Defaults: `HOST=127.0.0.1`, `PORT=3000`, `PGHOST=localhost`, `PGPORT=5432`, `PGDATABASE=abyss`, `RESPONSE_CACHE_TTL_HOURS=1`
+- Host/Origin guards reject non-loopback `Host` headers unless listed in `ABYSS_ALLOWED_HOSTS`
+
+## Verification
+- `npm run typecheck` — TypeScript check (`tsc --noEmit`)
+- `npm run build` — compile to `dist/`
+- `npm test` — Vitest unit and route test suite

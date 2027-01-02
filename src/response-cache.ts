@@ -19,11 +19,26 @@ export function getResponseCacheTTLMs(): number {
   return validHours * 60 * 60 * 1000;
 }
 
+function canonicalizeJson(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeJson);
+  }
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      sorted[key] = canonicalizeJson(record[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 export function buildCacheKey(req: Request): string {
   const normalized = {
     method: req.method,
     path: `${req.baseUrl || ""}${req.path}`,
-    body: req.body as unknown,
+    body: canonicalizeJson(req.body as unknown),
   };
   return createHash("sha256").update(JSON.stringify(normalized), "utf8").digest("hex");
 }

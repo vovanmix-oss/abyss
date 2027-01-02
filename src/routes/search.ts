@@ -81,10 +81,10 @@ router.post("/semantic", responseCacheMiddleware, async (req: Request<unknown, S
     const vectorLiteral = `[${embedding.join(",")}]`;
 
     const result = await pool.query<SearchResult & { distance: number }>(
-      `SELECT id, payload, (embedding <-> $1::vector) AS distance
+      `SELECT id, payload, (embedding <=> $1::vector) AS distance
        FROM entities
        WHERE is_deleted = false AND embedding IS NOT NULL
-       ORDER BY embedding <-> $1::vector
+       ORDER BY embedding <=> $1::vector
        LIMIT $2`,
       [vectorLiteral, resultLimit]
     );

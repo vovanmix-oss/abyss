@@ -45,6 +45,9 @@ export async function getCachedEmbedding(text: string): Promise<number[] | null>
 
 export async function setCachedEmbedding(text: string, embedding: number[]): Promise<void> {
   if (text.length > MAX_EMBEDDING_CACHE_TEXT_CHARS) return;
+  if (!Array.isArray(embedding) || embedding.length === 0 || !embedding.every(Number.isFinite)) {
+    throw new Error("Embedding vector must be a non-empty array of finite numbers.");
+  }
   const hash = hashText(text);
   const vectorLiteral = `[${embedding.join(",")}]`;
   await pool.query(

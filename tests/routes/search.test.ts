@@ -186,7 +186,7 @@ describe("POST /search/semantic", () => {
     expect(mockGenerateEmbeddingCached).toHaveBeenCalledWith("find similar things");
 
     const sql = mockPoolQuery.mock.calls[0]![0] as string;
-    expect(sql).toContain("<->");
+    expect(sql).toContain("<=>");
     expect(sql).toContain("is_deleted = false");
     expect(sql).toContain("LIMIT");
 

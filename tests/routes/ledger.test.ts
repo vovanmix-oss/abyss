@@ -202,7 +202,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: previousPayload,
           }],
         })
-        .mockResolvedValueOnce({ rows: [] }) // SELECT current — no rows
+        .mockResolvedValueOnce({ rows: [{ payload: null }] }) // SELECT current — null payload
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
@@ -225,6 +225,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: { title: "Deleted item" },
           }],
         })
+        .mockResolvedValueOnce({ rows: [{ id: FAKE_UUID }] }) // SELECT ... FOR UPDATE
         .mockResolvedValueOnce({ rows: [] }) // UPDATE is_deleted = false
         .mockResolvedValueOnce({ rows: [] }) // INSERT event_ledger (CREATE)
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -236,11 +237,11 @@ describe("POST /revert/:ledger_id", () => {
         entity_id: FAKE_UUID,
       });
 
-      const restoreCall = mockClientQuery.mock.calls[2];
+      const restoreCall = mockClientQuery.mock.calls[3];
       expect(restoreCall![0]).toContain("is_deleted = false");
       expect(restoreCall![1]).toEqual([FAKE_UUID]);
 
-      const ledgerCall = mockClientQuery.mock.calls[3];
+      const ledgerCall = mockClientQuery.mock.calls[4];
       expect(ledgerCall![0]).toContain("'CREATE'");
       expect(ledgerCall![0]).toContain("INSERT INTO event_ledger");
     });
@@ -254,6 +255,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: { x: 1 },
           }],
         })
+        .mockResolvedValueOnce({ rows: [{ id: FAKE_UUID }] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
@@ -305,7 +307,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: null,
           }],
         })
-        .mockResolvedValueOnce({ rows: [] }) // SELECT current — no rows
+        .mockResolvedValueOnce({ rows: [{ payload: null }] }) // SELECT current — null payload
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
@@ -347,6 +349,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: { x: 1 },
           }],
         })
+        .mockResolvedValueOnce({ rows: [{ id: FAKE_UUID }] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] }); // COMMIT
@@ -367,6 +370,7 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: { x: 1 },
           }],
         })
+        .mockResolvedValueOnce({ rows: [{ id: FAKE_UUID }] })
         .mockRejectedValueOnce(new Error("Crash")); // UPDATE fails
 
       await request(app).post("/revert/5").set("X-Requested-With", "XMLHttpRequest").expect(500);
@@ -387,12 +391,37 @@ describe("POST /revert/:ledger_id", () => {
             previous_payload: { x: 1 },
           }],
         })
+        .mockResolvedValueOnce({ rows: [{ id: FAKE_UUID }] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       await request(app).post("/revert/10").set("X-Requested-With", "XMLHttpRequest").expect(200);
       expect(mockClientRelease).toHaveBeenCalledOnce();
+    });
+
+    it("should reject ledger_id 0 and values exceeding INT4 max with 400", async () => {
+      await request(app).post("/revert/0").set("X-Requested-With", "XMLHttpRequest").expect(400);
+      await request(app).post("/revert/2147483648").set("X-Requested-With", "XMLHttpRequest").expect(400);
+    });
+
+    it("should return 404 when reverting DELETE for a missing entity", async () => {
+      mockClientQuery
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 11, entity_id: FAKE_UUID, action: "DELETE",
+            previous_payload: { x: 1 },
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [] }) // SELECT ... FOR UPDATE empty
+        .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
+
+      await request(app).post("/revert/11").set("X-Requested-With", "XMLHttpRequest").expect(404);
+      const lockCall = mockClientQuery.mock.calls.find(
+        (c: unknown[]) => typeof c[0] === "string" && c[0].includes("FOR UPDATE")
+      );
+      expect(lockCall).toBeDefined();
     });
   });
 });

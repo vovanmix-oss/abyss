@@ -201,4 +201,10 @@ describe("generateEmbeddingCached", () => {
     const insertCall = mockPoolQuery.mock.calls[1];
     expect(insertCall![0]).toContain("INSERT INTO embedding_cache");
   });
+
+  it("should reject empty or non-finite embedding vectors", async () => {
+    await expect(setCachedEmbedding("bad-empty", [])).rejects.toThrow(/non-empty array of finite numbers/);
+    await expect(setCachedEmbedding("bad-nan", [0.1, Number.NaN])).rejects.toThrow(/non-empty array of finite numbers/);
+    await expect(setCachedEmbedding("bad-inf", [0.1, Number.POSITIVE_INFINITY])).rejects.toThrow(/non-empty array of finite numbers/);
+  });
 });

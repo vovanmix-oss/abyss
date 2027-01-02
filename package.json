@@ -1,7 +1,7 @@
 {
   "name": "abyss",
   "version": "1.0.0",
-  "description": "",
+  "description": "Headless schema-less Data Engine REST API with PostgreSQL, pgvector cosine search, and event-sourced revert ledger",
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
@@ -16,8 +16,15 @@
     "type": "git",
     "url": "git+https://github.com/vovanmix-oss/abyss.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "pgvector",
+    "postgres",
+    "express",
+    "semantic-search",
+    "event-ledger",
+    "data-engine"
+  ],
+  "author": "vovanmix-oss",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/vovanmix-oss/abyss/issues"

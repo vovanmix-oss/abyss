@@ -287,4 +287,10 @@ describe("responseCacheMiddleware", () => {
     expect(next2).not.toHaveBeenCalled();
     expect(jsonSpy2).toHaveBeenCalledWith({ id: "42", payload: { x: 1 } });
   });
+
+  it("should produce identical cache keys regardless of JSON object key order", () => {
+    const reqA = makeReq("POST", "/search/exact", { criteria: { b: 2, a: 1 }, limit: 10 });
+    const reqB = makeReq("POST", "/search/exact", { limit: 10, criteria: { a: 1, b: 2 } });
+    expect(buildCacheKey(reqA)).toBe(buildCacheKey(reqB));
+  });
 });
